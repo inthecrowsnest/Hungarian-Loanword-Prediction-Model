@@ -5,3 +5,4 @@ torch
 matplotlib
 transformers
 peft
+reportlab

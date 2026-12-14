@@ -22,19 +22,24 @@ Passes 1 and 2 are cached (cache_*.pkl next to this script), so a re-run skips t
 On Apple Silicon install `thinc-apple-ops` (pip install thinc-apple-ops): HuSpaCy is ~10x faster.
 
 Run locally from the project folder:   python preprocessing_updated.py
+The first run installs the HuSpaCy model and exits; run it again to continue.
+You do NOT need to run this to use the notebook: tokens_dataset_updated.csv is in the repo.
 """
 import gzip, importlib.util, os, pickle, random, re, subprocess, sys, time, unicodedata, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
+from pathlib import Path
 
 # ── settings ──
-LABELS_CSV = "labeled_words.csv"
+# All files are read and written next to this script, whatever the working directory.
+HERE = Path(__file__).resolve().parent
+LABELS_CSV = str(HERE / "labeled_words.csv")
 CLASSES = {"inherited", "german", "slavic", "turkic"}   # the four project classes
-OUT_CSV = "tokens_dataset_updated.csv"
-ZIP_PATH = "hu.zip"       # saved next to this script
+OUT_CSV = str(HERE / "tokens_dataset_updated.csv")
+ZIP_PATH = str(HERE / "hu.zip")       # saved next to this script
 ZIP_URL = "https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2024/raw/hu.zip"
-CACHE_FORMS = "cache_form_counts.pkl"     # pass 1 result
-CACHE_LEMMAS = "cache_form_lemmas.pkl"    # pass 2 result
+CACHE_FORMS = str(HERE / "cache_form_counts.pkl")     # pass 1 result
+CACHE_LEMMAS = str(HERE / "cache_form_lemmas.pkl")    # pass 2 result
 MAX_FILES = None          # None = whole corpus; a small number for a quick test run
 MAX_TRIES = 30            # in-context checks per lemma before giving up on it
 SEED = 42
@@ -43,6 +48,13 @@ WORD = re.compile(r"[^\W\d_]+")           # runs of letters = alphabetic tokens
 
 # ── setup: HuSpaCy model and corpus ──
 def install_model():
+    """Install the HuSpaCy model hu_core_news_lg if it is missing, then exit.
+
+    huspacy.download() fails on recent pip because the model wheel's filename has no
+    version, so we download the wheel, rename it with the version from its metadata,
+    and pip-install that. Python must be restarted to import a freshly installed
+    package, so the script stops here and has to be run again.
+    """
     if importlib.util.find_spec("hu_core_news_lg") is not None:
         return
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "spacy", "huspacy"], check=True)
@@ -60,6 +72,7 @@ def install_model():
 
 
 def download_corpus():
+    """Download the Hungarian OpenSubtitles zip (once) with a progress line."""
     def progress(blocks, block_size, total):
         if total > 0 and blocks % 2000 == 0:
             print(f"\r  downloading hu.zip: {blocks * block_size / total:5.1%} of {total / 1e9:.1f} GB",
@@ -72,6 +85,7 @@ def download_corpus():
 
 
 def load_labels():
+    """Return {lemma: label} for the labeled words in the four project classes."""
     import pandas as pd
     labels = pd.read_csv(LABELS_CSV)
     labels = labels[labels["label"].isin(CLASSES)].copy()   # drop disputed, ottoman, other_*
@@ -80,6 +94,7 @@ def load_labels():
 
 
 def subtitle_files():
+    """List the subtitle files inside the zip, in a fixed shuffled order."""
     with zipfile.ZipFile(ZIP_PATH) as z:
         names = [n for n in z.namelist() if n.endswith((".xml", ".xml.gz"))]
     random.Random(SEED).shuffle(names)   # zip is ordered by year; shuffle for varied examples
@@ -110,11 +125,13 @@ def iter_sentences(names, report_every=10_000):
 
 
 def strip_accents(s):
+    """Remove accents (á → a, ő → o) so prefix matching tolerates stem vowel changes."""
     return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
 
 
 # ── pass 1: count word forms ──
 def count_forms(names):
+    """Pass 1: count every distinct lower-cased word form in the corpus (cached)."""
     if os.path.exists(CACHE_FORMS):
         print(f"pass 1: using cached {CACHE_FORMS}")
         return pickle.load(open(CACHE_FORMS, "rb"))
@@ -131,6 +148,7 @@ def count_forms(names):
 
 # ── pass 2: lemmatize candidate forms ──
 def lemmatize_forms(forms, label_lookup, nlp):
+    """Pass 2: map each candidate word form to a labeled lemma with HuSpaCy (cached)."""
     if os.path.exists(CACHE_LEMMAS):
         print(f"pass 2: using cached {CACHE_LEMMAS}")
         return pickle.load(open(CACHE_LEMMAS, "rb"))
@@ -158,12 +176,18 @@ def lemmatize_forms(forms, label_lookup, nlp):
 
 # ── pass 3: confirm each lemma in a real sentence ──
 def confirm_in_context(names, form_lemma, label_lookup, nlp):
+    """Pass 3: keep a lemma only if HuSpaCy also finds it in a real subtitle sentence.
+
+    Returns {lemma: row} where row holds the surface token, lemma, label and the
+    confirming sentence (the `text` column of the output).
+    """
     todo = set(form_lemma.values())
     tries = Counter()
     rows = {}
     print(f"pass 3: confirming {len(todo):,} lemmas in context")
 
     def check(batch):
+        # Lemmatize a batch of sentences in context; record each wanted lemma that appears.
         for doc, wanted in zip(nlp.pipe([b[0] for b in batch], batch_size=256), [b[1] for b in batch]):
             for t in doc:
                 lemma = t.lemma_.lower()
@@ -196,6 +220,7 @@ def confirm_in_context(names, form_lemma, label_lookup, nlp):
 
 
 def main():
+    """Run the three passes and write tokens_dataset_updated.csv."""
     install_model()
     download_corpus()
     import pandas as pd

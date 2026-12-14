@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-LABELS = HERE / "labeled_words.csv"
+LABELS = HERE.parents[1] / "labeled_words.csv"  # label table lives at the repo root
 CLASSES = {"german", "inherited", "turkic", "slavic"}  # the four project classes
 
 

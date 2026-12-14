@@ -1,8 +1,16 @@
-huspacy
+# Python 3.10+. Install with: pip install -r requirements.txt
+
+# --- needed to run the final notebook (combined_final.ipynb) ---
+numpy
+scipy
 pandas
-scikit-learn==1.9.1
+scikit-learn==1.9.1   # pinned: older versions split the cross-validation folds differently
+joblib
 torch
+transformers          # huBERT (SZTAKI-HLT/hubert-base-cc), downloaded from Hugging Face on first use
+peft                  # LoRA experiment (X4)
 matplotlib
-transformers
-peft
-reportlab
+reportlab             # writes the final report PDF
+
+# --- only needed to rebuild the data (preprocessing_updated.py) ---
+huspacy

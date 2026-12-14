@@ -1,3 +1,5 @@
+> **Archived.** This is the Milestone 1 README, kept unchanged for reference. The M1 notebook it describes (`m1_updated_model.ipynb`) is in the older `inthecrowsnest/DeepLearningProject` repo. For the final submission, see the [main README](../../README.md).
+
 # Where Does This Hungarian Word Come From?
 
 **Team Winners:** Joy, Radiah, Ellie. Deep Learning, Milestone 1.

@@ -8,3 +8,12 @@ hu.zip.part
 
 # preprocessing caches
 cache_form_*.pkl
+
+# model checkpoints written by the notebook outside Colab
+checkpoints/
+
+# local junk and secrets (never commit these)
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+.env

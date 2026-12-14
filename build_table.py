@@ -6,9 +6,15 @@ Download the Hungarian JSONL from https://kaikki.org/dictionary/Hungarian/
 
 Run:  python build_table.py
 Outputs:
-  words.csv          one row per word: lemma, label, source_code, template, n_sources
+  labeled_words.csv  one row per word: lemma, label, source_code, template, n_sources
   source_counts.csv  how many words came from each source language code
                      (check this to fix the class mapping below)
+
+How labels are made: each Wiktionary entry has etymology templates such as
+{{bor|hu|de|...}} ("borrowed into Hungarian from German"). The first such template
+of every single-word entry gives the source language, which CLASS_MAP turns into a
+class; the CLDF Turkic list (cldf_turkic.csv) is then merged in.
+hungarian.jsonl is 560 MB and not in the repo; the notebook only needs labeled_words.csv.
 """
 
 import csv
@@ -28,6 +34,7 @@ if not INPUT.exists():
         "If you only want to train, you don't need it: use labeled_words.csv."
     )
 
+# Wiktionary etymology template names: "borrowed from" variants and "inherited from" variants.
 BORROW = {"bor", "bor+", "lbor", "slbor", "obor", "ubor"}
 INHERIT = {"inh", "inh+"}
 
@@ -74,6 +81,7 @@ def first_source(templates):
     return kind, code, name, len({c for _, c, _ in found})
 
 
+# ── read Wiktionary: one row per word, labeled from its first etymology template ──
 rows = {}
 code_counts = Counter()
 
@@ -116,7 +124,8 @@ try:
 except FileNotFoundError:
     print("cldf_turkic.csv not found, skipping the CLDF merge")
 
-with open(HERE / "words.csv", "w", newline="", encoding="utf-8") as f:
+# ── write the outputs ──
+with open(HERE / "labeled_words.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=["lemma", "label", "source_code", "template", "n_sources", "dataset"])
     w.writeheader()
     w.writerows(rows.values())

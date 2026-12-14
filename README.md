@@ -37,7 +37,14 @@ Over 15 folds (3 split seeds), I1 scores 0.685 ± 0.023. That beats the n-gram b
 - **Pretraining is the one change that helped.** It helps when frozen huBERT features are combined with the character n-grams. Fine-tuning huBERT (X2) and LoRA (X4) did not beat the frozen features, and the GRU trained from scratch did not beat the n-gram model.
 - **Spelling encodes how old a loan is more than where it came from.** Old Turkic loans look native. Recent loans are told apart by surface patterns.
 
-The final report gives per-class recall, the error analysis and the limitations.
+**Limitations** (notebook section 9)
+- **Labels are unchanged since Milestone 2.** The 30 disputed Turkic words keep their CLDF label, international words (e.g. *diszpécser*) keep their source-language label, and the Common Slavic loans outside the Slavic class are not added. Part of the native ↔ Turkic error is label disagreement.
+- **Small classes.** Slavic has about 24 test words per fold, so its recall moves a lot between folds and split seeds.
+- **Repeated CV.** The 15 folds of the 3 split seeds reuse the same words, so the interval of the mean difference is only approximate. Only the logistic-regression models were repeated.
+- **Source language is a proxy for borrowing date.** The held-out lists are not filtered to subtitle words, and Middle High German has only 14 words.
+- **The final model needs huBERT at prediction time.** The saved file holds the TF-IDF vocabulary, the scaler and the classifier, not the 110M huBERT weights.
+
+The final report gives per-class recall and the full error analysis.
 
 ---
 
@@ -82,7 +89,7 @@ Outside Colab, checkpoints go to a local `checkpoints/` folder. Fine-tuning on a
 | 6. Results | One test table for every model, with paired comparisons |
 | 7. Final model | I1 retrained on all words and saved |
 | 8. Error analysis (E9) | Confusions, breakdown by source language (a proxy for borrowing age), two-class comparison |
-| 9. Conclusions and limitations | |
+| 9. Conclusions and limitations | Summary of all experiments, the three main conclusions, and the limitations (labels, small Slavic class, approximate intervals, huBERT needed at prediction time) |
 | 10. Final report | Writes the report PDF from the numbers of the run (saved in the repo as `final_results.pdf`; a rerun writes it as `combined_final_results.pdf`) |
 
 **Evaluation protocol.** Each word is tested exactly once. Words from the same family are never split across training and test. Inside each training fold, 15% of the words are held out for early stopping and hyperparameter choice. No hyperparameter is tuned on the test folds.
